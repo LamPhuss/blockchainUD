@@ -1,7 +1,18 @@
 require('@nomicfoundation/hardhat-toolbox');
 
-// Deployer key comes from the environment only. Never commit it.
-const accounts = process.env.DEPLOYER_KEY ? [process.env.DEPLOYER_KEY] : [];
+const fs = require('node:fs');
+const path = require('node:path');
+
+// Deployer key: the environment, or a local env file (gitignored). Never commit a key.
+//   .env.testnet  → used for --network bscTestnet
+//   .env.mainnet  → used for --network bsc
+function keyFrom(file) {
+  const f = path.join(__dirname, file);
+  if (!fs.existsSync(f)) return [];
+  const m = /^DEPLOYER_KEY=(0x[0-9a-fA-F]{64})\s*$/m.exec(fs.readFileSync(f, 'utf8'));
+  return m ? [m[1]] : [];
+}
+const envKey = process.env.DEPLOYER_KEY ? [process.env.DEPLOYER_KEY] : null;
 
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
@@ -19,12 +30,12 @@ module.exports = {
     bscTestnet: {
       url: process.env.BSC_TESTNET_RPC || 'https://bsc-testnet-rpc.publicnode.com',
       chainId: 97,
-      accounts,
+      accounts: envKey || keyFrom('.env.testnet'),
     },
     bsc: {
       url: process.env.BSC_RPC || 'https://bsc-rpc.publicnode.com',
       chainId: 56,
-      accounts,
+      accounts: envKey || keyFrom('.env.mainnet'),
     },
   },
 };

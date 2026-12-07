@@ -55,6 +55,33 @@ CREATE TABLE IF NOT EXISTS audit_log (
   at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT, ip TEXT
 );
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS nfts (
+  collection TEXT NOT NULL,
+  token_id TEXT NOT NULL,
+  owner TEXT NOT NULL,
+  PRIMARY KEY (collection, token_id)
+);
+CREATE INDEX IF NOT EXISTS nfts_owner ON nfts(collection, owner);
+CREATE TABLE IF NOT EXISTS listings (
+  collection TEXT NOT NULL,
+  token_id TEXT NOT NULL,
+  seller TEXT NOT NULL,
+  price TEXT NOT NULL,
+  active INTEGER NOT NULL,
+  block INTEGER NOT NULL,
+  PRIMARY KEY (collection, token_id)
+);
+CREATE INDEX IF NOT EXISTS listings_active ON listings(collection, active);
+CREATE TABLE IF NOT EXISTS token_meta (
+  collection TEXT NOT NULL,
+  token_id TEXT NOT NULL,
+  uri TEXT,
+  name TEXT,
+  image TEXT,
+  error TEXT,
+  fetched_at INTEGER NOT NULL,
+  PRIMARY KEY (collection, token_id)
+);
 `;
 
 const lc = (a) => String(a).toLowerCase();
@@ -121,6 +148,9 @@ export function openStore(file = ':memory:') {
     },
     setMeta(address, meta) {
       db.prepare('UPDATE projects SET meta = ?, updated_at = ? WHERE address = ?').run(JSON.stringify(meta), nowIso(), lc(address));
+    },
+    addresses(kind) {
+      return db.prepare('SELECT address FROM projects WHERE kind = ?').all(kind).map((r) => r.address);
     },
     setFlags(address, { hidden, verified }) {
       const p = projects.get(address);
@@ -203,6 +233,51 @@ export function openStore(file = ':memory:') {
     },
   };
 
+  // NFT owners and market listings, kept from chain events (see indexer.js). Any transfer ends a listing,
+  // as in SealMarket (transferCount).
+  const nfts = {
+    apply(events) {
+      if (!events.length) return;
+      tx(() => {
+        const own = db.prepare(`INSERT INTO nfts (collection, token_id, owner) VALUES (?, ?, ?)
+          ON CONFLICT(collection, token_id) DO UPDATE SET owner = excluded.owner`);
+        const list = db.prepare(`INSERT INTO listings (collection, token_id, seller, price, active, block) VALUES (?, ?, ?, ?, 1, ?)
+          ON CONFLICT(collection, token_id) DO UPDATE SET seller = excluded.seller, price = excluded.price, active = 1, block = excluded.block`);
+        const end = db.prepare('UPDATE listings SET active = 0 WHERE collection = ? AND token_id = ?');
+        for (const e of events) {
+          if (e.type === 'transfer') { own.run(e.collection, e.tokenId, e.to); end.run(e.collection, e.tokenId); }
+          else if (e.type === 'listed') list.run(e.collection, e.tokenId, e.seller, e.price, e.block);
+          else end.run(e.collection, e.tokenId);
+        }
+      });
+    },
+    ownedBy(collection, owner, limit = 500) {
+      return db.prepare('SELECT token_id FROM nfts WHERE collection = ? AND owner = ? ORDER BY CAST(token_id AS INTEGER) LIMIT ?')
+        .all(lc(collection), lc(owner), limit).map((r) => r.token_id);
+    },
+    listings(collection, limit = 200) {
+      return db.prepare(`SELECT l.token_id, l.seller, l.price FROM listings l JOIN nfts n ON n.collection = l.collection AND n.token_id = l.token_id
+        WHERE l.collection = ? AND l.active = 1 AND n.owner = l.seller ORDER BY CAST(l.price AS REAL), CAST(l.token_id AS INTEGER) LIMIT ?`)
+        .all(lc(collection), limit).map((r) => ({ tokenId: r.token_id, seller: r.seller, price: r.price }));
+    },
+  };
+
+  const tokenMeta = {
+    get(collection, tokenId) {
+      const r = db.prepare('SELECT * FROM token_meta WHERE collection = ? AND token_id = ?').get(lc(collection), String(tokenId));
+      return r ? { uri: r.uri, name: r.name, image: r.image, error: r.error, fetchedAt: r.fetched_at } : null;
+    },
+    set(collection, tokenId, { uri = null, name = null, image = null, error = null }) {
+      db.prepare(`INSERT INTO token_meta (collection, token_id, uri, name, image, error, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(collection, token_id) DO UPDATE SET uri = excluded.uri, name = excluded.name, image = excluded.image,
+        error = excluded.error, fetched_at = excluded.fetched_at`).run(lc(collection), String(tokenId), uri, name, image, error, Date.now());
+    },
+    /** Forget cached metadata (after setBaseURI). */
+    clear(collection) {
+      db.prepare('DELETE FROM token_meta WHERE collection = ?').run(lc(collection));
+    },
+  };
+
   const kv = {
     get(key) {
       return db.prepare('SELECT value FROM kv WHERE key = ?').get(key)?.value ?? null;
@@ -212,5 +287,5 @@ export function openStore(file = ':memory:') {
     },
   };
 
-  return { db, projects, whitelist, published, sessions, audit, kv, close: () => db.close() };
+  return { db, projects, whitelist, published, sessions, audit, kv, nfts, tokenMeta, close: () => db.close() };
 }

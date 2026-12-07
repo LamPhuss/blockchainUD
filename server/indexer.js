@@ -1,4 +1,4 @@
-// Lists new raises and collections from the factory events. Remembers the last block it read (kv), reads in
+// Lists new raises and collections from the factory events, and keeps NFT owners and market listings. Remembers the last block it read (kv), reads in
 // chunks so public RPC limits hold, and never stops on an RPC error (it retries at the next poll).
 export function createIndexer({ chain, store, fromBlock = 0, chunk = 2000, confirmations = 0, log = console.log }) {
   const key = `indexer:${chain.chainId}:block`;
@@ -19,6 +19,9 @@ export function createIndexer({ chain, store, fromBlock = 0, chunk = 2000, confi
           store.projects.upsert({ ...p, chainId: chain.chainId });
           added++;
         }
+        // collections known now (including ones created in this chunk) → their transfers and market events
+        const collections = store.projects.addresses('collection');
+        if (collections.length && chain.nftLogs) store.nfts.apply(await chain.nftLogs(collections, from, to));
         store.kv.set(key, to);
         from = to + 1;
       }

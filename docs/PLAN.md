@@ -101,5 +101,6 @@ npm run build      # web/dist, server tự phục vụ khi có thư mục này
 
 - Trạng thái mở / đóng / launch tính theo **thời gian của block**, không theo đồng hồ máy người dùng.
 - Đọc contract không cần Multicall3 (chain local không có), qua react-query.
-- Ảnh `ipfs://` đi qua gateway `VITE_IPFS_GATEWAY` (mặc định ipfs.io). Chưa đọc metadata JSON của NFT (CSP chỉ cho gọi site và RPC); ô NFT hiện con dấu thay ảnh.
+- Ảnh `ipfs://` đi qua gateway `VITE_IPFS_GATEWAY` (mặc định ipfs.io).
+- NFT của một ví và tin đăng bán lấy từ **index của server** (`/api/projects/:address/nfts?owner=`, `/listings`), không quét log trên trình duyệt. Server đọc metadata NFT (tokenURI → JSON, chống SSRF: chỉ https/ipfs/data:, chặn IP nội bộ, không theo redirect, tối đa 256 KB, 8 giây) và giữ cache 24 giờ. Không có ảnh thì ô NFT hiện con dấu.
 - `scripts/dev-wallet.js`: ví giả lập chuyển tiếp tới node Hardhat, chỉ để test trình duyệt trên chain local.

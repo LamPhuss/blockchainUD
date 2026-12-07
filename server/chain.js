@@ -66,6 +66,38 @@ export function createChain({ chainId, rpcUrl, deployments }) {
       return out.sort((a, b) => a.block - b.block || a.logIndex - b.logIndex);
     },
 
+    /**
+     * Market events and NFT transfers of the given collections between two blocks, oldest first:
+     * { type: 'listed' | 'cancelled' | 'sold' | 'transfer', collection, tokenId, ... }.
+     */
+    async nftLogs(collections, fromBlock, toBlock) {
+      const range = { fromBlock: BigInt(fromBlock), toBlock: BigInt(toBlock) };
+      const market = client.getContractEvents({ address: deployments.market, abi: ABI.market, ...range });
+      const transfers = [];
+      for (let i = 0; i < collections.length; i += 100) {
+        transfers.push(client.getContractEvents({ address: collections.slice(i, i + 100), abi: ABI.collection, eventName: 'Transfer', ...range }));
+      }
+      const [m, ...ts] = await Promise.all([market, ...transfers]);
+      const out = [];
+      for (const l of m) {
+        const base = { collection: String(l.args.collection).toLowerCase(), tokenId: String(l.args.tokenId), block: Number(l.blockNumber), logIndex: l.logIndex };
+        if (l.eventName === 'Listed') out.push({ ...base, type: 'listed', seller: String(l.args.seller).toLowerCase(), price: String(l.args.price) });
+        else if (l.eventName === 'Cancelled') out.push({ ...base, type: 'cancelled' });
+        else if (l.eventName === 'Sold') out.push({ ...base, type: 'sold', price: String(l.args.price) });
+      }
+      for (const l of ts.flat()) {
+        out.push({ type: 'transfer', collection: l.address.toLowerCase(), tokenId: String(l.args.tokenId), to: String(l.args.to).toLowerCase(), block: Number(l.blockNumber), logIndex: l.logIndex });
+      }
+      return out.sort((a, b) => a.block - b.block || a.logIndex - b.logIndex);
+    },
+
+    tokenURI: (collection, tokenId) => client.readContract({ address: collection, abi: ABI.collection, functionName: 'tokenURI', args: [BigInt(tokenId)] }),
+
+    /** isLive for several tokens of one collection on the market. */
+    async liveListings(collection, tokenIds) {
+      return Promise.all(tokenIds.map((id) => client.readContract({ address: deployments.market, abi: ABI.market, functionName: 'isLive', args: [collection, BigInt(id)] })));
+    },
+
     readRaise: (address) => readFields(address, ABI.raise, RAISE_FIELDS),
 
     async readCollection(address) {

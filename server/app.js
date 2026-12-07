@@ -8,6 +8,7 @@ import { adminRouter } from './routes/admin.js';
 import { tokenBucket, trustProxyValue } from './rate-limit.js';
 import { ok, fail } from './respond.js';
 import { NETWORKS } from '../shared/networks.js';
+import { createMetaFetcher } from './nftmeta.js';
 
 export function createApp({ store, chain, config, log = console.log }) {
   const app = express();
@@ -63,7 +64,8 @@ export function createApp({ store, chain, config, log = console.log }) {
   }));
 
   app.use('/api/auth', auth.router({ verifyLimit, nonceLimit }));
-  app.use('/api/projects', projectsRouter({ store, chain, auth, isAdmin, cacheMs: config.cacheMs, cooldownMs: config.whitelistCooldownMs ?? 5000 }));
+  const meta = createMetaFetcher({ store, chain, gateway: config.ipfsGateway || 'https://ipfs.io/ipfs/' });
+  app.use('/api/projects', projectsRouter({ store, chain, auth, isAdmin, meta, cacheMs: config.cacheMs, cooldownMs: config.whitelistCooldownMs ?? 5000 }));
   app.use('/api/admin', adminRouter({ store, auth, isAdmin }));
   app.use('/api', (req, res) => fail(res, 404, 'not_found', 'No such API route.'));
 

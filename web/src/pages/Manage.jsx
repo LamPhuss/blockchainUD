@@ -143,7 +143,7 @@ function CollectionSettings({ p }) {
         <>
           <Field label="Metadata link" value={uri} onChange={(e) => setUri(e.target.value)} placeholder="ipfs://bafy…/" hint="A folder ending in / or one shared file." />
           <div className="actions">
-            <button className="btn btn--line btn--sm" disabled={busy || !/^(ipfs|https):\/\/\S+$/.test(uri)} onClick={async () => { if (await run({ ...c, functionName: 'setBaseURI', args: [uri] }, { done: 'Metadata link updated' })) refresh(); }}>Update link</button>
+            <button className="btn btn--line btn--sm" disabled={busy || !/^(ipfs|https):\/\/\S+$/.test(uri)} onClick={async () => { if (await run({ ...c, functionName: 'setBaseURI', args: [uri] }, { done: 'Metadata link updated' })) { await api(`/projects/${p.address}/metadata/refresh`, { method: 'POST' }).catch(() => {}); refresh(); } }}>Update link</button>
             <button className="btn btn--danger btn--sm" disabled={busy} onClick={async () => { if (window.confirm('Freeze the metadata forever? Buyers trust a frozen collection more, and you cannot undo it.') && await run({ ...c, functionName: 'freezeMetadata' }, { done: 'Metadata frozen' })) refresh(); }}>Freeze forever</button>
           </div>
         </>

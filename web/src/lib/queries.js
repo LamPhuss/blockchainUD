@@ -26,3 +26,11 @@ export function useProof(address, wallet) {
     refetchInterval: 30_000,
   });
 }
+
+/** A wallet's tokens in a collection, and the collection's live listings (both from the server index). */
+export function useOwnedNfts(address, owner) {
+  return useQuery({ queryKey: ['nfts', address, owner], queryFn: () => api(`/projects/${address}/nfts?owner=${owner}`), enabled: !!owner, refetchInterval: 8000 });
+}
+export function useListings(address) {
+  return useQuery({ queryKey: ['listings', address], queryFn: () => api(`/projects/${address}/listings`), refetchInterval: 8000 });
+}

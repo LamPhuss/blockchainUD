@@ -46,6 +46,7 @@ export function loadConfig(env = process.env) {
     limits: limitsFromEnv(env),
     cacheMs: Number(env.CHAIN_CACHE_MS || 10_000),
     whitelistCooldownMs: Number(env.WHITELIST_COOLDOWN_MS ?? 5000),
+    ipfsGateway: env.IPFS_GATEWAY || 'https://ipfs.io/ipfs/',
     // origins the browser may call besides this site (the chain RPC; WalletConnect relays when added)
     connectSrc: [new URL(env.PUBLIC_RPC_URL || NETWORKS[chainId].rpc).origin, ...String(env.CONNECT_SRC || '').split(',').map((s) => s.trim()).filter(Boolean)],
     confirmations: Number(env.CONFIRMATIONS ?? (chainId === 31337 ? 0 : 3)),

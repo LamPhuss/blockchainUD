@@ -13,7 +13,7 @@ const ZERO_ROOT = `0x${'0'.repeat(64)}`;
 const WRITE_COOLDOWN_MS = 5_000; // between two whitelist saves or publishes of one project (each is heavy)
 export const pageOf = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n >= 1 && n <= 10_000 ? n : 1; };
 
-export function projectsRouter({ store, chain, auth, isAdmin, cacheMs = 10_000, proofRpm = 120, cooldownMs = WRITE_COOLDOWN_MS }) {
+export function projectsRouter({ store, chain, auth, isAdmin, meta = null, cacheMs = 10_000, proofRpm = 120, cooldownMs = WRITE_COOLDOWN_MS }) {
   const r = express.Router();
   const proofLimit = tokenBucket({ name: 'proof', rpm: proofRpm, burst: 30 });
   const lastWrite = new Map(); // "project:save" / "project:publish" -> time of the last heavy whitelist write
@@ -151,6 +151,45 @@ export function projectsRouter({ store, chain, auth, isAdmin, cacheMs = 10_000, 
       inSync: !!pub && onchainRoot === pub.root,
       onchainRoot: onchainRoot === ZERO_ROOT ? null : onchainRoot,
     });
+  }));
+
+  // ---- NFTs (from the indexer): a wallet's tokens, and live market listings, with their metadata
+  async function withMeta(p, ids, { wait = 24 } = {}) {
+    if (!meta) return ids.map((id) => ({ tokenId: id }));
+    return Promise.all(ids.map(async (id, i) => {
+      const m = i < wait ? await meta.get(p.address, id) : meta.peek(p.address, id);
+      return { tokenId: id, name: m?.name ?? null, image: m?.image ?? null };
+    }));
+  }
+
+  r.get('/:address/nfts', wrap(async (req, res) => {
+    const p = await load(req, res); if (!p) return;
+    if (p.kind !== 'collection') return fail(res, 400, 'not_collection', 'Only collections have NFTs.');
+    const owner = String(req.query.owner || '');
+    if (!isAddress(owner, { strict: false })) return fail(res, 400, 'bad_wallet', 'Give an owner wallet address.');
+    ok(res, await withMeta(p, store.nfts.ownedBy(p.address, owner)));
+  }));
+
+  r.get('/:address/listings', wrap(async (req, res) => {
+    const p = await load(req, res); if (!p) return;
+    if (p.kind !== 'collection') return fail(res, 400, 'not_collection', 'Only collections have listings.');
+    const indexed = store.nfts.listings(p.address);
+    // the index can lag an approval change: confirm on chain (cached briefly)
+    let live = indexed;
+    try {
+      const flags = await cached(`live:${p.address}:${indexed.map((l) => l.tokenId).join(',')}`, 15_000,
+        () => chain.liveListings(p.address, indexed.map((l) => l.tokenId)));
+      live = indexed.filter((_, i) => flags[i]);
+    } catch { /* show the index when the chain is unreachable; buy re-checks on chain */ }
+    const metas = await withMeta(p, live.map((l) => l.tokenId));
+    ok(res, live.map((l, i) => ({ ...l, ...metas[i] })));
+  }));
+
+  r.post('/:address/metadata/refresh', auth.requireUser, wrap(async (req, res) => {
+    const p = await loadManaged(req, res); if (!p) return;
+    store.tokenMeta.clear(p.address);
+    audit(req, 'metadata.refresh', p.address, null);
+    ok(res, { cleared: true });
   }));
 
   return r;

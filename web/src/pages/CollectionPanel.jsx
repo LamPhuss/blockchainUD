@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useAccount, useBalance } from 'wagmi';
 import { parseEther } from 'viem';
 import { useApp, useTx } from '../lib/app.jsx';
 import { ABI } from '../lib/chain.js';
-import { useReads, useEvents, useRefresh } from '../lib/reads.js';
-import { useProof } from '../lib/queries.js';
+import { useReads, useRefresh } from '../lib/reads.js';
+import { useProof, useOwnedNfts, useListings } from '../lib/queries.js';
+import { SafeImage } from '../components/SafeImage.jsx';
 import { InkBar } from '../components/InkBar.jsx';
 import { NeedWallet } from '../components/Gate.jsx';
 import { Field, isAmount } from '../components/Field.jsx';
@@ -62,34 +63,19 @@ function MintBox({ project, s, me, proof, now }) {
   );
 }
 
-/** Tokens this wallet received from the collection that it still holds. */
-function useOwned(project, account) {
-  const transfers = useEvents(['owned', project.address, account], { address: project.address, abi: ABI.collection, eventName: 'Transfer', args: { to: account }, fromBlock: BigInt(project.block) }, { enabled: !!account });
-  const ids = useMemo(() => [...new Set((transfers.data || []).map((l) => l.args.tokenId))].sort((a, b) => Number(a - b)), [transfers.data]);
-  const owners = useReads(['owners', project.address, account, ids.join(',')], ids.map((id) => ({ address: project.address, abi: ABI.collection, functionName: 'ownerOf', args: [id] })), { enabled: ids.length > 0 });
-  return ids.filter((id, i) => owners.data?.[i]?.toLowerCase() === account?.toLowerCase());
-}
-
-/** Live listings of this collection on the Sealpad market. */
-function useListings(project, market) {
-  const ev = useEvents(['listed', project.address], { address: market, abi: ABI.market, eventName: 'Listed', args: { collection: project.address }, fromBlock: BigInt(project.block) });
-  const ids = useMemo(() => [...new Set((ev.data || []).map((l) => l.args.tokenId))], [ev.data]);
-  const failed = ev.isError;
-  const calls = ids.flatMap((id) => [
-    { address: market, abi: ABI.market, functionName: 'listings', args: [project.address, id] },
-    { address: market, abi: ABI.market, functionName: 'isLive', args: [project.address, id] },
-  ]);
-  const r = useReads(['listings', project.address, ids.join(',')], calls, { enabled: ids.length > 0 });
-  const items = ids.map((id, i) => ({ id, seller: r.data?.[2 * i]?.[0], price: r.data?.[2 * i]?.[1], live: r.data?.[2 * i + 1] }))
-    .filter((l) => l.live).sort((a, b) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0));
-  return { items, failed: failed || r.isError };
+/** The NFT image, or the collection seal while it has none. */
+function NftImage({ project, item }) {
+  if (item?.image) return <SafeImage className="tile__img" src={item.image} alt={item.name || ''} />;
+  return <div className="tile__img"><Seal chars={project.symbol.slice(0, 2)} size={64} seed={Number(item?.tokenId ?? 0) + 11} /></div>;
 }
 
 function Market({ project, owned, account }) {
   const { contracts, network } = useApp();
   const { run, busy } = useTx();
   const refresh = useRefresh();
-  const { items: listings, failed: listingsFailed } = useListings(project, contracts.market);
+  const lq = useListings(project.address);
+  const listings = (lq.data || []).map((l) => ({ ...l, id: BigInt(l.tokenId), price: BigInt(l.price) }));
+  const listingsFailed = lq.isError;
   const approved = useReads(['approved', project.address, account], [{ address: project.address, abi: ABI.collection, functionName: 'isApprovedForAll', args: [account, contracts.market] }], { enabled: !!account });
   const [prices, setPrices] = useState({});
   const mine = new Map(listings.filter((l) => l.seller?.toLowerCase() === account?.toLowerCase()).map((l) => [String(l.id), l]));
@@ -105,8 +91,8 @@ function Market({ project, owned, account }) {
         <div className="tiles">
           {listings.map((l) => (
             <div className="tile" key={String(l.id)}>
-              <div className="tile__img"><Seal chars={project.symbol.slice(0, 2)} size={64} seed={Number(l.id) + 11} /></div>
-              <span className="tile__id">#{String(l.id)}</span>
+              <NftImage project={project} item={l} />
+              <span className="tile__id">{l.name || `#${String(l.id)}`}</span>
               <span className="mono">{fmtBnb(l.price)} {network.currency}</span>
               {l.seller?.toLowerCase() !== account?.toLowerCase()
                 ? <button className="btn btn--ink btn--sm" disabled={busy || !account} onClick={mk('buy', [project.address, l.id], `Bought #${l.id}`, l.price)}>Buy</button>
@@ -120,13 +106,14 @@ function Market({ project, owned, account }) {
           <h3>Your NFTs</h3>
           {!approved.data?.[0] && <div className="actions" style={{ marginBottom: 14 }}><button className="btn btn--line btn--sm" disabled={busy} onClick={approve}>Allow the market to sell for you</button><span className="muted" style={{ fontSize: 13 }}>Once per collection. Your NFTs stay in your wallet until sold.</span></div>}
           <div className="tiles">
-            {owned.map((id) => {
+            {owned.map((item) => {
+              const id = BigInt(item.tokenId);
               const l = mine.get(String(id));
               const p = prices[id] ?? '';
               return (
                 <div className="tile" key={String(id)}>
-                  <div className="tile__img"><Seal chars={project.symbol.slice(0, 2)} size={64} seed={Number(id) + 11} /></div>
-                  <span className="tile__id">#{String(id)}</span>
+                  <NftImage project={project} item={item} />
+                  <span className="tile__id">{item.name || `#${String(id)}`}</span>
                   {l ? (
                     <>
                       <span className="mono">listed {fmtBnb(l.price)}</span>
@@ -160,7 +147,7 @@ export function CollectionPanel({ project }) {
   ], { enabled: !!account });
   const { data: proof } = useProof(project.address, account);
   const { data: bal } = useBalance({ address: project.address });
-  const owned = useOwned(project, account);
+  const { data: owned = [] } = useOwnedNfts(project.address, account);
   const now = useChainNow();
   if (!base.data) return <div className="panel">{base.error ? `Cannot read the collection from the chain (${base.error.shortMessage || base.error.message}). Retrying…` : 'Reading the collection from the chain…'}</div>;
   const s = Object.fromEntries(FIELDS.map((f, i) => [f, base.data[i]]));
