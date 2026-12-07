@@ -1,0 +1,12 @@
+node_modules
+.env*
+!.env.example
+dist
+data
+contracts/artifacts
+contracts/cache
+contracts/typechain-types
+contracts/coverage
+contracts/coverage.json
+contracts/deployments/31337.json
+.playwright-mcp
