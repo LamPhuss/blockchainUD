@@ -1,0 +1,12 @@
+{
+  "chainId": 97,
+  "network": "bscTestnet",
+  "deployedAt": "2026-12-07T09:25:42.534Z",
+  "fromBlock": 147062036,
+  "owner": "0xD00E163908fd5572B2F2597f10eF0Bc764f37e12",
+  "feeRecipient": "0xD00E163908fd5572B2F2597f10eF0Bc764f37e12",
+  "router": "0xD99D1c33F9fC3444f8101754aBC46c52416550D1",
+  "launchFactory": "0xCBf31d56B45E5196E73491Df03c05c5Ce80e8C28",
+  "collectionFactory": "0xb7CFa35F4f90Fc7464e797BcBDd3efa0a3289B6F",
+  "market": "0x17972dc3A2A9a67BDb346C8733BA39bd0aE869fB"
+}

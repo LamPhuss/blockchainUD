@@ -52,7 +52,18 @@ Kiểm tra lại địa chỉ router trên tài liệu PancakeSwap trước khi 
 - [x] **Giai đoạn 0, contract:** 6 contract, 25 test, script deploy (local / testnet / mainnet), đã qua một vòng review bảo mật (không có lỗi CRITICAL/HIGH, đã sửa 3 MEDIUM và các LOW quan trọng). **Vẫn cần audit chuyên nghiệp trước mainnet.**
 - [x] **Giai đoạn 1, server** (Node + Express + SQLite + viem): đăng nhập bằng ví (SIWE), thông tin dự án, quản lý whitelist (CSV, Merkle, proof), indexer, admin nền tảng, rate limit. 16 test + smoke test đầu cuối trên chain local (`scripts/smoke-local.js`). Đã qua một vòng review bảo mật: sửa 1 lỗi HIGH (gửi tin nhắn đăng nhập có URI lạ làm sập server), 4 MEDIUM (proof tính sẵn lúc publish, cooldown khi lưu/publish whitelist, nonce gắn với cookie trình duyệt, lọc ký tự ẩn + CSP/HSTS) và các LOW.
 - [x] **Giai đoạn 2, web** (React 19 + Vite + wagmi/viem, phong cách mực tàu): kết nối ví (mọi ví trình duyệt qua EIP-6963, WalletConnect khi có `VITE_WALLETCONNECT_PROJECT_ID`), khám phá, tạo raise, tạo collection, trang dự án (góp vốn / settle / launch / claim / hoàn tiền; mint / đăng bán / mua), trang quản lý (whitelist CSV → publish → `setRoot`, thông tin dự án, metadata NFT), trang admin. Đã chạy thử trọn các luồng trên trình duyệt với chain local.
-- [ ] **Giai đoạn 3:** deploy BSC Testnet để demo, audit contract trước mainnet, trang điều khoản và rủi ro.
+- [x] **Giai đoạn 3a, BSC Testnet** (2026-12-07): deploy xong, smoke test thật (`scripts/smoke-testnet.js`): raise → whitelist → góp → settle → **launch vào PancakeSwap testnet thật** → claim; NFT mint → đăng bán → mua; server index đúng.
+- [ ] **Giai đoạn 3b:** deploy server + web lên máy chủ có https, WalletConnect Project ID, trang điều khoản và rủi ro, **audit contract trước mainnet**.
+
+### Địa chỉ BSC Testnet (chain 97)
+
+| Contract | Địa chỉ |
+|---|---|
+| SealLaunchFactory | `0xCBf31d56B45E5196E73491Df03c05c5Ce80e8C28` |
+| SealCollectionFactory | `0xb7CFa35F4f90Fc7464e797BcBDd3efa0a3289B6F` |
+| SealMarket | `0x17972dc3A2A9a67BDb346C8733BA39bd0aE869fB` |
+
+Owner và ví nhận phí: `0xD00E163908fd5572B2F2597f10eF0Bc764f37e12` (ví chỉ dùng cho testnet; key trong `contracts/.env.testnet`, không commit). Chi tiết trong `contracts/deployments/97.json`.
 
 ## Chạy contract
 
