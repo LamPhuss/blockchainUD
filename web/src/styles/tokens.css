@@ -1,0 +1,30 @@
+/* Sealpad: ink on black paper, an ivory hand, the seal in sun yellow. Yellow marks what is sealed or live. */
+:root {
+  --black: #0a0a0b;
+  --carbon: #131315;
+  --carbon-2: #1b1b1e;
+  --carbon-3: #26262b;
+  --ivory: #f4efe4;
+  --fg: var(--ivory);
+  --fg-2: #d9d4c9;
+  --fg-3: #a29d93;
+  --fg-4: #6b675f;
+  --rule: #26262a;
+  --rule-2: #3a3a3f;
+  --sun: #ffc21a;
+  --sun-hi: #ffd04d;
+  --sun-lo: #e6a800;
+  --tint: rgba(255, 194, 26, 0.08);
+  --molten: #ff9f1c;
+  --up: #2ebd85;
+  --down: #f6465d;
+
+  --display: 'Unbounded', 'Schibsted Grotesk', system-ui, sans-serif;
+  --cn: 'Noto Serif SC', 'Songti SC', serif;
+  --sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --pad: clamp(18px, 4vw, 56px);
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --chamfer: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}

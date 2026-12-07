@@ -51,12 +51,7 @@ Kiểm tra lại địa chỉ router trên tài liệu PancakeSwap trước khi 
 
 - [x] **Giai đoạn 0, contract:** 6 contract, 25 test, script deploy (local / testnet / mainnet), đã qua một vòng review bảo mật (không có lỗi CRITICAL/HIGH, đã sửa 3 MEDIUM và các LOW quan trọng). **Vẫn cần audit chuyên nghiệp trước mainnet.**
 - [x] **Giai đoạn 1, server** (Node + Express + SQLite + viem): đăng nhập bằng ví (SIWE), thông tin dự án, quản lý whitelist (CSV, Merkle, proof), indexer, admin nền tảng, rate limit. 16 test + smoke test đầu cuối trên chain local (`scripts/smoke-local.js`). Đã qua một vòng review bảo mật: sửa 1 lỗi HIGH (gửi tin nhắn đăng nhập có URI lạ làm sập server), 4 MEDIUM (proof tính sẵn lúc publish, cooldown khi lưu/publish whitelist, nonce gắn với cookie trình duyệt, lọc ký tự ẩn + CSP/HSTS) và các LOW.
-- [ ] **Giai đoạn 2, web** (React + Vite + wagmi/viem):
-  - kết nối ví (MetaMask, Trust, Binance Web3, OKX, WalletConnect), chuyển mạng 56/97;
-  - trang khám phá, tạo raise, tạo collection;
-  - trang dự án: góp vốn / claim / hoàn tiền, mint;
-  - trang quản lý của người tạo: whitelist, đăng root lên chain, launch;
-  - marketplace: đăng bán, mua, NFT của tôi.
+- [x] **Giai đoạn 2, web** (React 19 + Vite + wagmi/viem, phong cách mực tàu): kết nối ví (mọi ví trình duyệt qua EIP-6963, WalletConnect khi có `VITE_WALLETCONNECT_PROJECT_ID`), khám phá, tạo raise, tạo collection, trang dự án (góp vốn / settle / launch / claim / hoàn tiền; mint / đăng bán / mua), trang quản lý (whitelist CSV → publish → `setRoot`, thông tin dự án, metadata NFT), trang admin. Đã chạy thử trọn các luồng trên trình duyệt với chain local.
 - [ ] **Giai đoạn 3:** deploy BSC Testnet để demo, audit contract trước mainnet, trang điều khoản và rủi ro.
 
 ## Chạy contract
@@ -96,3 +91,15 @@ cd contracts && npx hardhat run scripts/deploy.js --network localhost
 cp .env.example .env && npm start                                  # cửa sổ 2: server :8787
 node scripts/smoke-local.js                                        # chạy thử raise + NFT đầu cuối
 ```
+
+## Web (`web/`)
+
+```bash
+npm run dev        # http://localhost:5180, /api chuyển sang server :8787
+npm run build      # web/dist, server tự phục vụ khi có thư mục này
+```
+
+- Trạng thái mở / đóng / launch tính theo **thời gian của block**, không theo đồng hồ máy người dùng.
+- Đọc contract không cần Multicall3 (chain local không có), qua react-query.
+- Ảnh `ipfs://` đi qua gateway `VITE_IPFS_GATEWAY` (mặc định ipfs.io). Chưa đọc metadata JSON của NFT (CSP chỉ cho gọi site và RPC); ô NFT hiện con dấu thay ảnh.
+- `scripts/dev-wallet.js`: ví giả lập chuyển tiếp tới node Hardhat, chỉ để test trình duyệt trên chain local.
